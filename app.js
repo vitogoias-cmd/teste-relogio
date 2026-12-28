@@ -125,7 +125,7 @@ async function escolhe(x) {
 }
 
 /* ---------- navegação ---------- */
-let mapa, linha, seta, est, prog, ativo = false, vigia = null, relogioSim = null, trava = null, fora = 0, recalcEm = 0, recalculando = false, ant = null, ultGps = 0, sim = false, viagem = 0;
+let mapa, linha, seta, est, prog, ativo = false, vigia = null, relogioSim = null, trava = null, fora = 0, recalcEm = 0, recalculando = false, ant = null, ultGps = 0, sim = false, viagem = 0, bolso = false;
 function preparaMapa() {
   if (!mapa) {
     mapa = L.map('mapa', { zoomControl: false, attributionControl: false, dragging: false, scrollWheelZoom: false, doubleClickZoom: false, touchZoom: false, boxZoom: false, keyboard: false, fadeAnimation: false });
@@ -151,6 +151,7 @@ function comeca(simulado) {
     e => { $('gpsNav').textContent = e.code === 1 ? 'GPS sem permissão' : 'Sem sinal de GPS'; }, { enableHighAccuracy: true, maximumAge: 1000 });
 }
 function termina() {
+  saiBolso();
   ativo = false; viagem++;
   if (vigia !== null) navigator.geolocation.clearWatch(vigia); clearInterval(relogioSim); vigia = relogioSim = null;
   if (trava) { trava.release().catch(() => {}); trava = null; }
@@ -185,6 +186,7 @@ async function recalcula(p, rumo) {
   finally { recalculando = false; }
 }
 function desenha(p, rumo, vel) {
+  if (bolso) return; // tela preta: não gasta bateria desenhando
   mapa.setView(p, vel > 22 ? 16 : 17, { animate: false }); seta.setLatLng(p);
   seta.getElement().querySelector('svg').style.transform = `rotate(${rumo}deg)`;
   const m = prog || 0, n = Nav.proxima(rota, m), falta = rota.total - m;
@@ -200,3 +202,17 @@ setInterval(() => { if (ativo && !sim && Date.now() - ultGps > 10000) $('gpsNav'
 $('ir').onclick = () => comeca(false);
 $('simular').onclick = () => comeca(true);
 $('sair').onclick = termina;
+
+/* ---------- modo bolso: tela preta, ligada e travada ---------- */
+let some = null, segura = null;
+function dica() {
+  $('dica').textContent = (trava ? '' : 'Atenção: a tela pode apagar sozinha. Ajuste o Bloqueio Automático para Nunca. ') + 'Não aperte o botão lateral. Para sair, segure o dedo na tela por 2 segundos.';
+  $('bolso').classList.add('ver'); clearTimeout(some); some = setTimeout(() => $('bolso').classList.remove('ver'), 5000);
+}
+async function entraBolso() { bolso = true; $('bolso').hidden = false; await acorda(); if (bolso) dica(); }
+function saiBolso() { bolso = false; clearTimeout(segura); clearTimeout(some); $('bolso').hidden = true; }
+const solta = () => { clearTimeout(segura); segura = null; };
+$('abreBolso').onclick = entraBolso;
+$('bolso').addEventListener('pointerdown', e => { e.preventDefault(); dica(); solta(); if (e.isPrimary) segura = setTimeout(saiBolso, 2000); });
+for (const n of ['pointerup', 'pointercancel', 'pointerleave']) $('bolso').addEventListener(n, solta);
+for (const n of ['touchstart', 'touchmove', 'contextmenu']) $('bolso').addEventListener(n, e => e.preventDefault(), { passive: false });

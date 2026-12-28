@@ -34,6 +34,9 @@ small{display:block;color:#46524c;font-size:14px}
 .base{padding:12px 22px calc(env(safe-area-inset-bottom) + 12px);display:flex;justify-content:space-between;align-items:center;text-align:center;font-variant-numeric:tabular-nums}
 .base b{display:block;font-size:30px;line-height:1.1}.base span{font-size:14px;color:#cdd6d1}
 #sair{width:auto;margin:0;background:none;border-color:#cdd6d1}
+#abreBolso{margin:10px 0 4px;background:none;border-color:#cdd6d1;min-height:46px}
+#bolso{position:fixed;inset:0;z-index:2000;background:#000;color:#8d9691;display:flex;align-items:center;justify-content:center;text-align:center;padding:40px;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+#dica{max-width:300px;opacity:0;transition:opacity .4s}#bolso.ver #dica{opacity:1}
 .cred{margin:0;font-size:11px}.cred a{color:inherit}
 </style>
 </head>
@@ -56,10 +59,11 @@ small{display:block;color:#46524c;font-size:14px}
 <div id="nav" hidden>
 <div class="topo"><svg viewBox="0 0 24 24" aria-hidden="true"><path id="giro" fill="#fff" d="M12 2l7 8h-4.5v12h-5V10H5z"/></svg><div><div id="dist">...</div><div id="rua"></div></div></div>
 <div id="mapa"></div>
-<div class="faixa"><div id="ultimo"></div><div class="linha"><div id="relogioNav" class="st">Sem relógio</div><div id="gpsNav"></div></div><p class="cred">Mapa © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>, rota OSRM</p></div>
+<div class="faixa"><div id="ultimo"></div><button id="abreBolso">Modo bolso</button><div class="linha"><div id="relogioNav" class="st">Sem relógio</div><div id="gpsNav"></div></div><p class="cred">Mapa © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>, rota OSRM</p></div>
 <div class="base"><div><b id="vel">0</b><span>km/h</span></div><div><b id="falta">-</b><span>faltam km</span></div><div><b id="cheg">-</b><span>chegada</span></div><button id="sair">Sair</button></div>
 </div>
+<div id="bolso" hidden><div id="dica" role="status"></div></div>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
-<script src="nav.js?v=2"></script><script src="app.js?v=3"></script>
+<script src="nav.js?v=2"></script><script src="app.js?v=4"></script>
 </body>
 </html>
