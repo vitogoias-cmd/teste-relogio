@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Teste do relógio</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#eef1ef;color:#17201c;font:17px/1.45 -apple-system,"Segoe UI",sans-serif;padding:max(20px,env(safe-area-inset-top)) 18px 40px}
+main{max-width:480px;margin:auto}
+h1{font-size:26px;line-height:1.2;margin:0 0 4px}
+p{margin:0 0 14px;color:#46524c}
+section{background:#fff;border-radius:12px;padding:16px;margin:14px 0}
+h2{font-size:18px;margin:0 0 4px}
+button{font:inherit;font-weight:600;width:100%;min-height:50px;border-radius:10px;border:1px solid #0b7a4b;background:#0b7a4b;color:#fff;margin-top:8px;padding:8px}
+button.s{background:none;color:#0b7a4b}
+button:disabled{opacity:.4}
+button:focus-visible{outline:3px solid #17201c;outline-offset:2px}
+.r{margin:12px 0 0;font-weight:600;color:#17201c;overflow-wrap:anywhere}.r:empty{display:none}.r.ruim{color:#a3200d}.r.bom{color:#0b7a4b}
+</style>
+</head>
+<body><main>
+<h1>Teste do relógio</h1>
+<p>Faça na ordem. Nada do que aparece aqui é enviado para a internet.</p>
+<section><h2>1. Achar o Haylou</h2><p>Deixe o relógio perto e toque para escolher na lista.</p>
+<button id="achar">Procurar o Haylou</button><button id="todos" class="s">Não apareceu: mostrar todos</button><div class="r" id="r1" role="status"></div></section>
+<section><h2>2. Mandar um aviso</h2><p>Deve aparecer no pulso: “Vire à direita em 200 m”.</p>
+<button id="mandar" disabled>Mandar aviso</button><div class="r" id="r2" role="status"></div></section>
+<section><h2>3. Ler o GPS</h2><p>Permita a localização quando o iPhone pedir.</p>
+<button id="gps">Ler minha posição</button><div class="r" id="r3" role="status"></div></section>
+<section><h2>4. Tela bloqueada</h2><p>Toque, bloqueie o iPhone e conte quantos avisos chegam no relógio em 1 minuto. São 6, um a cada 10 segundos.</p>
+<button id="serie" disabled>Começar</button><div class="r" id="r4" role="status"></div></section>
+</main>
+<script>
+const $=i=>document.getElementById(i),SERV='0000feea-0000-1000-8000-00805f9b34fb',CANAL='0000fee2-0000-1000-8000-00805f9b34fb';
+let dev=null,canal=null;
+const diz=(n,t,c='')=>{$('r'+n).textContent=t;$('r'+n).className='r '+c};
+// comando 65 = notificação, tipo 11 = "outros"
+function pacote(texto){const b=new TextEncoder().encode('Rota:'+texto),n=b.length+6,p=new Uint8Array(n);
+  p.set([0xFE,0xEA,32+(n>>8),n&255,65,11]);p.set(b,6);return p}
+async function conecta(){const g=await dev.gatt.connect(),s=await g.getPrimaryService(SERV);canal=await s.getCharacteristic(CANAL)}
+async function manda(texto){
+  if(!dev.gatt.connected||!canal)await conecta();
+  const p=pacote(texto);
+  for(let i=0;i<p.length;i+=180){const f=p.slice(i,i+180);
+    if(canal.writeValueWithoutResponse)await canal.writeValueWithoutResponse(f);else await canal.writeValue(f)}
+}
+async function procura(op){
+  if(!navigator.bluetooth)return diz(1,'Este navegador não tem Bluetooth. Abra esta página no app Bluefy.','ruim');
+  try{diz(1,'Procurando...');dev=await navigator.bluetooth.requestDevice({...op,optionalServices:[SERV]});
+    diz(1,'Conectando...');canal=null;await conecta();
+    dev.addEventListener('gattserverdisconnected',()=>{canal=null;diz(1,'O relógio desconectou. Vou tentar de novo no próximo aviso.','ruim')});
+    diz(1,'Conectado: '+(dev.name||'sem nome'),'bom');$('mandar').disabled=$('serie').disabled=false;
+  }catch(e){diz(1,'Não conectou: '+(e.message||e),'ruim')}
+}
+$('achar').onclick=()=>procura({filters:[{namePrefix:'HAYLOU'},{namePrefix:'Haylou'}]});
+$('todos').onclick=()=>procura({acceptAllDevices:true});
+$('mandar').onclick=async()=>{try{await manda('Vire à direita em 200 m');diz(2,'Enviado. Olhe o relógio.','bom')}catch(e){diz(2,'Falhou: '+(e.message||e),'ruim')}};
+$('gps').onclick=()=>{if(!navigator.geolocation)return diz(3,'Sem GPS neste navegador.','ruim');diz(3,'Lendo...');
+  navigator.geolocation.getCurrentPosition(p=>diz(3,`Funcionou. Precisão de ${Math.round(p.coords.accuracy)} m.`,'bom'),
+    e=>diz(3,'Não consegui ler: '+e.message,'ruim'),{enableHighAccuracy:true,timeout:20000})};
+$('serie').onclick=async()=>{
+  $('serie').disabled=true;let ok=0,erro='';const t0=Date.now(),horas=[];
+  // o GPS ligado pode ajudar a página a continuar viva com a tela bloqueada
+  const w=navigator.geolocation?navigator.geolocation.watchPosition(()=>{},()=>{},{enableHighAccuracy:true}):null;
+  for(let i=1;i<=6;i++){
+    const falta=t0+i*10000-Date.now();if(falta>0)await new Promise(r=>setTimeout(r,falta));
+    try{await manda(`Teste ${i} de 6`);ok++;horas.push(Math.round((Date.now()-t0)/1000)+'s')}catch(e){erro=e.message||String(e)}
+    diz(4,`Enviados: ${ok} de 6 (${horas.join(', ')})`+(erro?'. Erro: '+erro:''),erro?'ruim':'bom')
+  }
+  if(w!==null)navigator.geolocation.clearWatch(w);$('serie').disabled=false;
+};
+</script>
+</body>
+</html>

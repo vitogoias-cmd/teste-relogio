@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Rota no pulso</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+<style>
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:#eef1ef;color:#17201c;font:17px/1.45 -apple-system,"Segoe UI",sans-serif}
+#inicio{max-width:480px;margin:auto;padding:max(24px,env(safe-area-inset-top)) 18px 40px}
+h1{font-size:28px;line-height:1.2;margin:0 0 14px}h2{font-size:18px;margin:0 0 4px}
+p{margin:0 0 12px;color:#46524c}a{color:#0b7a4b}
+section{background:#fff;border-radius:12px;padding:16px;margin:14px 0}
+input{font:inherit;width:100%;min-height:50px;padding:8px 12px;border:1px solid #6d7a73;border-radius:10px;background:#fff;color:inherit}
+label{display:block;font-weight:600;margin-bottom:6px}
+button{font:inherit;font-weight:600;width:100%;min-height:50px;border-radius:10px;border:1px solid #0b7a4b;background:#0b7a4b;color:#fff;margin-top:8px;padding:8px 12px}
+button.s{background:none;color:#0b7a4b}button.lugar{text-align:left;font-weight:400;color:#17201c;border-color:#b8c2bc}
+button:disabled{opacity:.4}button:focus-visible,input:focus-visible{outline:3px solid #0b7a4b;outline-offset:2px}
+.st{margin-top:10px;font-weight:600;overflow-wrap:anywhere}.st:empty{display:none}.st.ruim{color:#a3200d}.st.bom{color:#0b7a4b}
+.par{display:flex;gap:10px;align-items:end;margin-top:14px}.par>div{flex:0 0 96px}.par button{margin:0}.par label{font-size:14px}
+small{display:block;color:#46524c;font-size:14px}
+#nav{position:fixed;inset:0;background:#0b0f0d;color:#fff;display:flex;flex-direction:column}
+.topo{background:#0b7a4b;padding:calc(env(safe-area-inset-top) + 16px) 22px 16px;display:flex;gap:18px;align-items:center;min-height:112px}
+.topo svg{width:62px;height:62px;flex:none}
+#dist{font-size:44px;font-weight:700;line-height:1.05;font-variant-numeric:tabular-nums}#rua{font-size:20px;line-height:1.2}
+#mapa{flex:1;background:#0b0f0d;min-height:0;z-index:0}
+.leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) brightness(.95) contrast(.9)}
+.eu{width:34px;height:34px}
+.faixa{background:#17201c;padding:10px 22px;font-size:16px}
+.faixa .st{margin:0;font-size:14px;color:#cdd6d1}.faixa .st.ruim{color:#ffb3a3}.faixa .st.bom{color:#7fe3b0}
+.linha{display:flex;justify-content:space-between;gap:12px}#gpsNav,.cred{font-size:14px;color:#cdd6d1}
+.base{padding:12px 22px calc(env(safe-area-inset-bottom) + 12px);display:flex;justify-content:space-between;align-items:center;text-align:center;font-variant-numeric:tabular-nums}
+.base b{display:block;font-size:30px;line-height:1.1}.base span{font-size:14px;color:#cdd6d1}
+#sair{width:auto;margin:0;background:none;border-color:#cdd6d1}
+.cred{margin:0;font-size:11px}.cred a{color:inherit}
+</style>
+</head>
+<body>
+<main id="inicio">
+<h1>Para onde vamos?</h1>
+<section><h2>Relógio</h2><p>Conecte antes de sair. Sem ele, a rota aparece só no iPhone.</p>
+<button id="achar" class="s">Conectar o Haylou</button><button id="todos" class="s">Não apareceu: mostrar todos</button>
+<div id="relogio" class="st" role="status"></div></section>
+<section><form id="busca"><label for="q">CEP ou endereço</label>
+<input id="q" autocomplete="off" enterkeyhint="search" placeholder="Rua, número, cidade"><button id="buscar">Buscar destino</button></form>
+<div id="msg" class="st" role="status"></div><div id="lista"></div>
+<div id="resumo" hidden><h2 id="rnome" style="margin-top:16px"></h2><p id="rinfo"></p>
+<button id="ir">Iniciar com GPS</button>
+<div class="par"><div><label for="kmh">km/h</label><input id="kmh" type="number" inputmode="numeric" value="60" min="10" max="200"></div><button id="simular" class="s">Simular sem sair</button></div></div></section>
+<p><small>O destino e a sua posição são enviados aos serviços abertos de mapa (OpenStreetMap, OSRM e ViaCEP) para achar o lugar e calcular a rota. Este app não guarda nada. Sem trânsito nem radares: siga sempre a sinalização.</small></p>
+<p><a href="teste.html">Abrir a página de teste do relógio</a></p>
+</main>
+<div id="nav" hidden>
+<div class="topo"><svg viewBox="0 0 24 24" aria-hidden="true"><path id="giro" fill="#fff" d="M12 2l7 8h-4.5v12h-5V10H5z"/></svg><div><div id="dist">...</div><div id="rua"></div></div></div>
+<div id="mapa"></div>
+<div class="faixa"><div id="ultimo"></div><div class="linha"><div id="relogioNav" class="st">Sem relógio</div><div id="gpsNav"></div></div><p class="cred">Mapa © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>, rota OSRM</p></div>
+<div class="base"><div><b id="vel">0</b><span>km/h</span></div><div><b id="falta">-</b><span>faltam km</span></div><div><b id="cheg">-</b><span>chegada</span></div><button id="sair">Sair</button></div>
+</div>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+<script src="nav.js"></script><script src="app.js"></script>
+</body>
+</html>
