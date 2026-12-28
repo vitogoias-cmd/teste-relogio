@@ -102,11 +102,11 @@
 
   // painel ao vivo na tela de música. Só sinais que a letra do relógio tem.
   function painel(rota, m, chegou) {
-    if (chegou) return { titulo: 'CHEGOU', linha: rota.destino };
+    if (chegou) return { titulo: 'CHEGOU', linha: rota.destino, chamada: 'CHEGOU' };
     const n = proxima(rota, m), d = texto(n.m - m), a = n.ang;
     const sinal = n.fim ? 'Fim' : n.saida ? 'Saída ' + n.saida : Math.abs(a) >= 180 ? 'Retorno' : a >= 90 ? '>>' : a > 0 ? '>' : a <= -90 ? '<<' : a < 0 ? '<' : '^';
     const f = n.fim ? 'Destino' : n.saida ? 'Rotatória' : n.frase[0].toUpperCase() + n.frase.slice(1);
-    return { titulo: sinal + ' ' + d, linha: f + (n.rua ? ', ' + n.rua : '') };
+    return { titulo: sinal + ' ' + d, linha: f + (n.rua ? ', ' + n.rua : ''), chamada: sinal + ' ' + (!n.fim && n.m - m <= 40 ? 'AGORA' : d) };
   }
   function comando(cmd, dados) {
     const n = dados.length + 5, p = new Uint8Array(n);

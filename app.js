@@ -43,8 +43,23 @@ function escreve(p) {
   vez = r.catch(() => {}); return r;
 }
 let pTitulo = '', pLinha = '', pOcupado = false, pCanal = null;
+/* Tela de chamada: o relógio fica aceso enquanto 'toca'. Tipo 0 = chamada, 255 = encerra. */
+let ultP = null, cEm = 0, cLinha = '', cAberta = false;
+const porChamada = () => $('modoChamada').checked;
+async function painelChamada(x) {
+  if (Date.now() - cEm < (x.linha !== cLinha ? 1500 : 4000)) return;
+  pOcupado = true; cEm = Date.now(); cAberta = true; cLinha = x.linha;
+  try { await escreve(Nav.comando(65, [0, ...new TextEncoder().encode(x.chamada || x.titulo)])); } catch { cEm = 0; } finally { pOcupado = false; }
+}
+function encerraChamada() {
+  if (!cAberta) return; cAberta = false; cEm = 0; cLinha = '';
+  escreve(Nav.comando(65, [255])).catch(() => {});
+}
 async function painel(x) {
+  ultP = x;
+  if (porChamada() && (!ativo || est.chegou)) return;
   if (!canal || !dev.gatt.connected || pOcupado) return;
+  if (porChamada()) return painelChamada(x);
   pOcupado = true;
   try {
     if (pCanal !== canal) { await escreve(Nav.comando(123, [1])); pCanal = canal; pTitulo = pLinha = ''; }
@@ -67,7 +82,7 @@ let pendente = null, enviando = false;
 // guarda só o aviso mais novo: se o relógio atrasar, não manda instrução velha
 function avisa(t) {
   $('ultimo').textContent = t;
-  if (!dev) return;
+  if (!dev || (ativo && porChamada() && !est.chegou)) return; // na chamada, um aviso taparia o painel
   pendente = { t, q: Date.now() }; if (enviando) return;
   enviando = true;
   fila = (async () => { while (pendente) { const x = pendente; pendente = null; await manda(x.t, x.q); } })().finally(() => { enviando = false; });
@@ -170,7 +185,7 @@ function comeca(simulado) {
     e => { $('gpsNav').textContent = e.code === 1 ? 'GPS sem permissão' : 'Sem sinal de GPS'; }, { enableHighAccuracy: true, maximumAge: 1000 });
 }
 function termina() {
-  saiBolso();
+  saiBolso(); encerraChamada(); ultP = null;
   ativo = false; viagem++;
   if (vigia !== null) navigator.geolocation.clearWatch(vigia); clearInterval(relogioSim); vigia = relogioSim = null;
   if (trava) { trava.release().catch(() => {}); trava = null; }
@@ -189,7 +204,7 @@ function posicao(p, vel, prec, head) {
   let onde = p;
   if (naRota) {
     fora = 0; prog = e.m; const q = Nav.ponto(rota, prog); onde = q.p;
-    const a = Nav.aviso(rota, est, prog, vel, t); if (a) avisa(a);
+    const a = Nav.aviso(rota, est, prog, vel, t); if (est.chegou) encerraChamada(); if (a) avisa(a);
     painel(Nav.painel(rota, prog, est.chegou));
   } else if (!est.chegou && ++fora >= 3) recalcula(p, vel > 2 ? r : null);
   desenha(onde, naRota ? Nav.ponto(rota, prog).rumo : r, vel);
@@ -218,6 +233,13 @@ function desenha(p, rumo, vel) {
   $('cheg').textContent = new Date(Date.now() + (est.chegou ? 0 : rota.duracao * falta / rota.total * 1000)).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
   if (est.chegou && relogioSim) { clearInterval(relogioSim); relogioSim = null; }
 }
+// mantém a chamada viva mesmo com o carro parado
+setInterval(() => {
+  if (!ativo || est.chegou || !ultP || !porChamada()) return;
+  painel(!sim && Date.now() - ultGps > 20000 ? { titulo: 'Sem GPS', linha: 'Sem GPS' } : ultP);
+}, 1000);
+addEventListener('pagehide', encerraChamada);
+for (const i of ['modoChamada', 'modoMusica']) $(i).onchange = () => { $('soMusica').hidden = porChamada(); };
 setInterval(() => { if (ativo && !sim && Date.now() - ultGps > 10000) $('gpsNav').textContent = 'Sem sinal de GPS'; }, 3000);
 $('ir').onclick = () => comeca(false);
 $('simular').onclick = () => comeca(true);
