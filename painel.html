@@ -23,6 +23,11 @@ button.s{background:none;color:#0b7a4b}button:disabled{opacity:.4}button:focus-v
 <button id="musica" disabled>Começar pela música</button><div class="r" id="r2" role="status"></div></section>
 <section><h2>3. Pela tela de clima</h2><p>No relógio, abra a tela de Clima. Depois toque aqui. O clima fica errado até o app da Haylou atualizar de novo.</p>
 <button id="clima" disabled>Começar pelo clima</button><div class="r" id="r3" role="status"></div></section>
+<section><h2>4. Manter a tela acesa</h2><p>Cada teste dura cerca de 40 segundos. Não toque no relógio e veja se a tela dele apaga.</p>
+<button id="tA" disabled>A: pela música</button><p>Antes de tocar, abra a tela de Música no relógio.</p>
+<button id="tB" disabled>B: pela tela de chamada</button><p>O relógio vai achar que alguém está ligando. Ninguém está. Ele pode vibrar.</p>
+<button id="tC" disabled>C: por avisos seguidos</button><p>Um aviso a cada 6 segundos. Ele deve vibrar em cada um.</p>
+<button id="parar" class="s" disabled>Parar o teste</button><div class="r" id="r4" role="status"></div></section>
 </main>
 <script>
 const $=i=>document.getElementById(i),SERV='0000feea-0000-1000-8000-00805f9b34fb',CANAL='0000fee2-0000-1000-8000-00805f9b34fb';
@@ -37,18 +42,26 @@ const titulo=t=>manda(68,[0,...utf(t)]),artista=t=>manda(68,[1,...utf(t)]);
 const quatro=t=>[...t.padEnd(4).slice(0,4)].flatMap(c=>[c.charCodeAt(0)>>8,c.charCodeAt(0)&255]);
 const clima=(icone,num,lugar)=>manda(67,[0,icone,num&255,...quatro(''),...quatro(lugar)]).then(()=>manda(69,utf(lugar)));
 const PASSOS=[['>>','Direita','Av. T-7',300],['<<','Esquerda','Av. Anhanguera',300],['Saída 2','Rotatória','Av. Anápolis',300]];
-async function roda(n,passo){for(const i of['musica','clima','achar','todos'])$(i).disabled=true;let ok=0;
-  try{await passo(()=>{ok++;diz(n,'Atualizações enviadas: '+ok)});diz(n,`Terminou: ${ok} atualizações enviadas. O número mudou no relógio?`,'bom')}
+const BOT=['musica','clima','achar','todos','tA','tB','tC'];let para=false;
+async function roda(n,passo){for(const i of BOT)$(i).disabled=true;para=false;$('parar').disabled=n!==4;let ok=0;
+  try{await passo(()=>{ok++;diz(n,'Atualizações enviadas: '+ok)});diz(n,`Terminou: ${ok} atualizações enviadas. ${n===4?'A tela ficou acesa?':'O número mudou no relógio?'}`,'bom')}
   catch(e){diz(n,'Parou: '+(e.message||e),'ruim')}
-  for(const i of['musica','clima','achar','todos'])$(i).disabled=false}
+  for(const i of BOT)$(i).disabled=false;$('parar').disabled=true}
 $('musica').onclick=()=>roda(2,async conta=>{await manda(123,[1]);
   for(const[s,a,rua,d0]of PASSOS){await artista(`${a}, ${rua}`);for(let d=d0;d>=0;d-=25){await titulo(d?`${s} ${d} m`:`${s} AGORA`);conta();await dorme(1000)}}
   await titulo('Fim do teste')});
 $('clima').onclick=()=>roda(3,async conta=>{for(const[i,l]of[[5,'Dir.'],[3,'Esq.'],[4,'Reto']])for(let k=30;k>=5;k-=5){await clima(i,k,l);conta();await dorme(2000)}});
+// 65 = aviso: tipo 11 outros, 0 chamada recebida, 255 encerra a chamada
+const aviso=(tipo,t)=>manda(65,[tipo,...utf(t)]);
+async function conta40(cada,envia,conta){for(let t=0;t<40&&!para;t+=cada){await envia(Math.max(0,400-t*10));conta();for(let k=0;k<cada*4&&!para;k++)await dorme(250)}}
+$('parar').onclick=()=>{para=true};
+$('tA').onclick=()=>roda(4,async c=>{await artista('Direita, Av. T-7');let lig=0;await conta40(2,async d=>{lig^=1;await manda(123,[lig]);await titulo('>> '+d+' m')},c);await manda(123,[1])});
+$('tB').onclick=()=>roda(4,async c=>{try{await conta40(4,d=>aviso(0,'>> '+d+' m'),c)}finally{await aviso(255,'')}});
+$('tC').onclick=()=>roda(4,c=>conta40(6,d=>aviso(11,'Rota:>> '+d+' m, Av. T-7'),c));
 async function procura(op){if(!navigator.bluetooth)return diz(1,'Abra esta página no app Bluefy.','ruim');
   try{diz(1,'Procurando...');dev=await navigator.bluetooth.requestDevice({...op,optionalServices:[SERV]});canal=null;await conecta();
     dev.addEventListener('gattserverdisconnected',()=>{canal=null;diz(1,'Desconectou. Reconecto no próximo envio.','ruim')});
-    diz(1,'Conectado: '+(dev.name||'sem nome'),'bom');$('musica').disabled=$('clima').disabled=false}
+    diz(1,'Conectado: '+(dev.name||'sem nome'),'bom');for(const i of BOT)$(i).disabled=false}
   catch(e){diz(1,'Não conectou: '+(e.message||e),'ruim')}}
 $('achar').onclick=()=>procura({filters:[{services:[SERV]},{namePrefix:'HAYLOU'},{namePrefix:'Haylou'}]});
 $('todos').onclick=()=>procura({acceptAllDevices:true});
