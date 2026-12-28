@@ -47,6 +47,7 @@ small{display:block;color:#46524c;font-size:14px}
 <input id="q" autocomplete="off" enterkeyhint="search" placeholder="Rua, número, cidade"><button id="buscar">Buscar destino</button></form>
 <div id="msg" class="st" role="status"></div><div id="lista"></div>
 <div id="resumo" hidden><h2 id="rnome" style="margin-top:16px"></h2><p id="rinfo"></p>
+<p id="trava" hidden>Para a tela não apagar no caminho, mude nos Ajustes do iPhone: Tela e Brilho, Bloqueio Automático, Nunca. Depois da viagem, volte como estava.</p>
 <button id="ir">Iniciar com GPS</button>
 <div class="par"><div><label for="kmh">km/h</label><input id="kmh" type="number" inputmode="numeric" value="60" min="10" max="200"></div><button id="simular" class="s">Simular sem sair</button></div></div></section>
 <p><small>O destino e a sua posição são enviados aos serviços abertos de mapa (OpenStreetMap, OSRM e ViaCEP) para achar o lugar e calcular a rota. Este app não guarda nada. Sem trânsito nem radares: siga sempre a sinalização.</small></p>
@@ -59,6 +60,6 @@ small{display:block;color:#46524c;font-size:14px}
 <div class="base"><div><b id="vel">0</b><span>km/h</span></div><div><b id="falta">-</b><span>faltam km</span></div><div><b id="cheg">-</b><span>chegada</span></div><button id="sair">Sair</button></div>
 </div>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
-<script src="nav.js"></script><script src="app.js"></script>
+<script src="nav.js?v=2"></script><script src="app.js?v=2"></script>
 </body>
 </html>

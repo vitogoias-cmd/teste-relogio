@@ -17,24 +17,31 @@ function conecta() {
   })().finally(() => { conectando = null; });
   return conectando;
 }
+// tenta reconectar sozinho até conseguir
+async function volta(d) {
+  while (d === dev && !(canal && d.gatt.connected)) {
+    try { await conecta(); } catch { statusRelogio('Haylou desconectado, tentando voltar', 'ruim'); await new Promise(r => setTimeout(r, 4000)); }
+  }
+}
 async function procura(op) {
   if (!navigator.bluetooth) return statusRelogio('Este navegador não tem Bluetooth. Abra no app Bluefy.', 'ruim');
   try {
     statusRelogio('Procurando...');
     const d = await navigator.bluetooth.requestDevice({ ...op, optionalServices: [SERV] });
-    if (d !== dev) { d.addEventListener('gattserverdisconnected', () => { canal = null; statusRelogio('Haylou desconectado, tentando voltar', 'ruim'); }); dev = d; }
+    if (d !== dev) { d.addEventListener('gattserverdisconnected', () => { canal = null; statusRelogio('Haylou desconectado, tentando voltar', 'ruim'); volta(d); }); dev = d; }
     canal = null; statusRelogio('Conectando...'); await conecta();
     avisa('Relógio pronto para navegar');
   } catch (e) { statusRelogio('Não conectou: ' + (e.message || e), 'ruim'); }
 }
-async function manda(t) {
+async function manda(t, quando) {
   for (let v = 0; ; v++) {
     try {
       if (!canal || !dev.gatt.connected) await conecta();
+      if (Date.now() - quando > 12000) return; // instrução velha não serve mais
       const p = Nav.pacote(t);
       for (let i = 0; i < p.length; i += 180) { const f = p.slice(i, i + 180); await (canal.writeValueWithoutResponse ? canal.writeValueWithoutResponse(f) : canal.writeValue(f)); }
       statusRelogio('Haylou conectado', 'bom'); return;
-    } catch (e) { canal = null; if (v) { statusRelogio('Aviso não chegou ao Haylou', 'ruim'); return; } }
+    } catch (e) { canal = null; if (v || Date.now() - quando > 12000) { statusRelogio('Aviso não chegou ao Haylou', 'ruim'); return; } }
   }
 }
 let pendente = null, enviando = false;
@@ -42,9 +49,9 @@ let pendente = null, enviando = false;
 function avisa(t) {
   $('ultimo').textContent = t;
   if (!dev) return;
-  pendente = t; if (enviando) return;
+  pendente = { t, q: Date.now() }; if (enviando) return;
   enviando = true;
-  fila = (async () => { while (pendente) { const x = pendente; pendente = null; await manda(x); } })().finally(() => { enviando = false; });
+  fila = (async () => { while (pendente) { const x = pendente; pendente = null; await manda(x.t, x.q); } })().finally(() => { enviando = false; });
 }
 $('achar').onclick = () => procura({ filters: [{ namePrefix: 'HAYLOU' }, { namePrefix: 'Haylou' }] });
 $('todos').onclick = () => procura({ acceptAllDevices: true });
@@ -113,7 +120,7 @@ async function escolhe(x) {
     $('lista').replaceChildren(); msg('');
     $('rnome').textContent = alvo.nome;
     $('rinfo').textContent = `${Nav.texto(rota.total)}, cerca de ${Math.max(1, Math.round(rota.duracao / 60))} min sem trânsito`;
-    $('resumo').hidden = false;
+    $('trava').hidden = 'wakeLock' in navigator; $('resumo').hidden = false;
   } catch (e) { msg('Não consegui calcular a rota: ' + e.message, 'ruim'); }
 }
 
