@@ -81,24 +81,40 @@
     if (n.fim) {
       if (!est.longe[k] && d <= antes) { est.longe[k] = true; return manda(`Em ${texto(d)}, você chega ao destino`); }
     } else {
-      if (!est.perto[k] && d <= perto && (!est.longe[k] || t - est.ultimo >= 5)) {
+      if (!est.perto[k] && d <= perto && (!est.longe[k] || t - est.ultimo >= (est.soAgora ? 2 : 5))) {
         est.longe[k] = est.perto[k] = true;
         return manda(`Agora, ${n.frase}` + (n.rua ? ` (${n.rua})` : ''));
       }
       if (!est.longe[k] && d <= antes) {
         est.longe[k] = true;
+        if (est.soAgora) return null; // o painel já mostra a distância
         let s = `Em ${texto(d)}, ${n.frase}` + (n.rua ? ` (${n.rua})` : '');
         const q = rota.manobras[k + 1];
         if (q && !q.fim && q.m - n.m < Math.max(120, ms * 6)) { est.longe[k + 1] = true; s += `, depois ${q.frase}`; }
         return manda(s);
       }
     }
-    if (!est.siga[k] && !est.longe[k] && d > Math.max(1500, antes + 500) && t - est.ultimo >= 8) {
+    if (!est.soAgora && !est.siga[k] && !est.longe[k] && d > Math.max(1500, antes + 500) && t - est.ultimo >= 8) {
       est.siga[k] = true; return manda(`Siga em frente por ${texto(d)}`);
     }
     return null;
   }
 
+  // painel ao vivo na tela de música. Só sinais que a letra do relógio tem.
+  function painel(rota, m, chegou) {
+    if (chegou) return { titulo: 'CHEGOU', linha: rota.destino };
+    const n = proxima(rota, m), d = texto(n.m - m), a = n.ang;
+    const sinal = n.fim ? 'Fim' : n.saida ? 'Saída ' + n.saida : Math.abs(a) >= 180 ? 'Retorno' : a >= 90 ? '>>' : a > 0 ? '>' : a <= -90 ? '<<' : a < 0 ? '<' : '^';
+    const f = n.fim ? 'Destino' : n.saida ? 'Rotatória' : n.frase[0].toUpperCase() + n.frase.slice(1);
+    return { titulo: sinal + ' ' + d, linha: f + (n.rua ? ', ' + n.rua : '') };
+  }
+  function comando(cmd, dados) {
+    const n = dados.length + 5, p = new Uint8Array(n);
+    p.set([0xFE, 0xEA, 32 + (n >> 8), n & 255, cmd]); p.set(dados, 5);
+    return p;
+  }
+  // 68 = música (0 título, 1 artista), 123 = tocando
+  const musica = (tipo, t) => comando(68, [tipo, ...new TextEncoder().encode(t)]);
   // comando 65 = notificação, tipo 11 = "outros"
   function pacote(t) {
     let b = new TextEncoder().encode('Rota:' + t);
@@ -106,6 +122,6 @@
     p.set([0xFE, 0xEA, 32 + (n >> 8), n & 255, 65, 11]); p.set(b, 6);
     return p;
   }
-  const api = { metros, rumo, texto, monta, encaixa, ponto, proxima, novoEstado, aviso, pacote, limita };
+  const api = { metros, rumo, texto, monta, encaixa, ponto, proxima, novoEstado, aviso, pacote, limita, painel, comando, musica };
   if (typeof module !== 'undefined') module.exports = api; else raiz.Nav = api;
 })(this);

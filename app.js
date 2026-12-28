@@ -33,13 +33,32 @@ async function procura(op) {
     avisa('Relógio pronto para navegar');
   } catch (e) { statusRelogio('Não conectou: ' + (e.message || e), 'ruim'); }
 }
+// um envio de cada vez, para aviso e painel não se misturarem
+let vez = Promise.resolve();
+function escreve(p) {
+  const r = vez.then(async () => {
+    if (!canal) throw new Error('sem relógio');
+    for (let i = 0; i < p.length; i += 180) { const f = p.slice(i, i + 180); await (canal.writeValueWithoutResponse ? canal.writeValueWithoutResponse(f) : canal.writeValue(f)); }
+  });
+  vez = r.catch(() => {}); return r;
+}
+let pTitulo = '', pLinha = '', pOcupado = false, pCanal = null;
+async function painel(x) {
+  if (!canal || !dev.gatt.connected || pOcupado) return;
+  pOcupado = true;
+  try {
+    if (pCanal !== canal) { await escreve(Nav.comando(123, [1])); pCanal = canal; pTitulo = pLinha = ''; }
+    if (x.linha !== pLinha) { await escreve(Nav.musica(1, x.linha)); pLinha = x.linha; }
+    if (x.titulo !== pTitulo) { await escreve(Nav.musica(0, x.titulo)); pTitulo = x.titulo; }
+  } catch { pCanal = null; } finally { pOcupado = false; }
+}
 async function manda(t, quando) {
   for (let v = 0; ; v++) {
     try {
       if (!canal || !dev.gatt.connected) await conecta();
       if (Date.now() - quando > 12000) return; // instrução velha não serve mais
       const p = Nav.pacote(t);
-      for (let i = 0; i < p.length; i += 180) { const f = p.slice(i, i + 180); await (canal.writeValueWithoutResponse ? canal.writeValueWithoutResponse(f) : canal.writeValue(f)); }
+      await escreve(p);
       statusRelogio('Haylou conectado', 'bom'); return;
     } catch (e) { canal = null; if (v || Date.now() - quando > 12000) { statusRelogio('Aviso não chegou ao Haylou', 'ruim'); return; } }
   }
@@ -140,7 +159,7 @@ document.addEventListener('visibilitychange', () => { if (ativo && document.visi
 
 function comeca(simulado) {
   if (!rota) return;
-  sim = simulado; ativo = true; viagem++; est = Nav.novoEstado(); prog = 0; fora = 0; recalcEm = 0; ant = null; ultGps = Date.now();
+  sim = simulado; ativo = true; viagem++; est = Nav.novoEstado(); est.soAgora = !$('todosAvisos').checked; pTitulo = pLinha = ''; pCanal = null; prog = 0; fora = 0; recalcEm = 0; ant = null; ultGps = Date.now();
   $('inicio').hidden = true; $('nav').hidden = false; preparaMapa(); acorda(); $('gpsNav').textContent = simulado ? 'Simulação' : 'Procurando GPS...';
   avisa(`Rota iniciada, ${Nav.texto(rota.total)}`); est.ultimo = Date.now() / 1000;
   if (simulado) {
@@ -171,16 +190,17 @@ function posicao(p, vel, prec, head) {
   if (naRota) {
     fora = 0; prog = e.m; const q = Nav.ponto(rota, prog); onde = q.p;
     const a = Nav.aviso(rota, est, prog, vel, t); if (a) avisa(a);
+    painel(Nav.painel(rota, prog, est.chegou));
   } else if (!est.chegou && ++fora >= 3) recalcula(p, vel > 2 ? r : null);
   desenha(onde, naRota ? Nav.ponto(rota, prog).rumo : r, vel);
 }
 async function recalcula(p, rumo) {
   if (recalculando || Date.now() - recalcEm < 12000) return;
-  recalculando = true; recalcEm = Date.now(); const v = viagem; avisa('Recalculando a rota');
+  recalculando = true; recalcEm = Date.now(); const v = viagem; avisa('Recalculando a rota'); painel({ titulo: 'Recalculando', linha: 'Fora da rota' });
   try {
     const nova = await calcula(p, alvo.p, alvo.nome, rumo);
     if (v !== viagem) return;
-    rota = nova; est = Nav.novoEstado(); est.ultimo = Date.now() / 1000; prog = 0; fora = 0; linha.setLatLngs(rota.pts);
+    rota = nova; est = Nav.novoEstado(); est.soAgora = !$('todosAvisos').checked; est.ultimo = Date.now() / 1000; prog = 0; fora = 0; linha.setLatLngs(rota.pts);
     avisa(`Nova rota, ${Nav.texto(rota.total)}`);
   } catch { if (v === viagem) $('gpsNav').textContent = 'Sem internet para recalcular'; }
   finally { recalculando = false; }

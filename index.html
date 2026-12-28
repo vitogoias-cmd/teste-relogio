@@ -20,6 +20,7 @@ button.s{background:none;color:#0b7a4b}button.lugar{text-align:left;font-weight:
 button:disabled{opacity:.4}button:focus-visible,input:focus-visible{outline:3px solid #0b7a4b;outline-offset:2px}
 .st{margin-top:10px;font-weight:600;overflow-wrap:anywhere}.st:empty{display:none}.st.ruim{color:#a3200d}.st.bom{color:#0b7a4b}
 .par{display:flex;gap:10px;align-items:end;margin-top:14px}.par>div{flex:0 0 96px}.par button{margin:0}.par label{font-size:14px}
+.op{display:flex;gap:10px;align-items:center;font-weight:400;min-height:44px;margin:0}.op input{width:24px;min-height:24px;height:24px;flex:none;accent-color:#0b7a4b}
 small{display:block;color:#46524c;font-size:14px}
 #nav{position:fixed;inset:0;background:#0b0f0d;color:#fff;display:flex;flex-direction:column}
 .topo{background:#0b7a4b;padding:calc(env(safe-area-inset-top) + 16px) 22px 16px;display:flex;gap:18px;align-items:center;min-height:112px}
@@ -51,10 +52,12 @@ small{display:block;color:#46524c;font-size:14px}
 <div id="msg" class="st" role="status"></div><div id="lista"></div>
 <div id="resumo" hidden><h2 id="rnome" style="margin-top:16px"></h2><p id="rinfo"></p>
 <p id="trava" hidden>Para a tela não apagar no caminho, mude nos Ajustes do iPhone: Tela e Brilho, Bloqueio Automático, Nunca. Depois da viagem, volte como estava.</p>
+<p>No relógio, deixe aberta a tela de <b>Música</b>: a distância até a curva muda ali, ao vivo. &gt;&gt; é direita e &lt;&lt; é esquerda.</p>
+<label class="op"><input type="checkbox" id="todosAvisos"> Avisar também antes da curva</label>
 <button id="ir">Iniciar com GPS</button>
 <div class="par"><div><label for="kmh">km/h</label><input id="kmh" type="number" inputmode="numeric" value="60" min="10" max="200"></div><button id="simular" class="s">Simular sem sair</button></div></div></section>
 <p><small>O destino e a sua posição são enviados aos serviços abertos de mapa (OpenStreetMap, OSRM e ViaCEP) para achar o lugar e calcular a rota. Este app não guarda nada. Sem trânsito nem radares: siga sempre a sinalização.</small></p>
-<p><a href="teste.html">Abrir a página de teste do relógio</a></p>
+<p><a href="teste.html">Abrir a página de teste do relógio</a><br><a href="painel.html">Testar o painel ao vivo</a></p>
 </main>
 <div id="nav" hidden>
 <div class="topo"><svg viewBox="0 0 24 24" aria-hidden="true"><path id="giro" fill="#fff" d="M12 2l7 8h-4.5v12h-5V10H5z"/></svg><div><div id="dist">...</div><div id="rua"></div></div></div>
@@ -64,6 +67,6 @@ small{display:block;color:#46524c;font-size:14px}
 </div>
 <div id="bolso" hidden><div id="dica" role="status"></div></div>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
-<script src="nav.js?v=2"></script><script src="app.js?v=4"></script>
+<script src="nav.js?v=5"></script><script src="app.js?v=5"></script>
 </body>
 </html>

@@ -36,7 +36,7 @@ const titulo=t=>manda(68,[0,...utf(t)]),artista=t=>manda(68,[1,...utf(t)]);
 // 67 = clima de hoje (ícone, temperatura e dois textos de 4 letras), 69 = nome do lugar
 const quatro=t=>[...t.padEnd(4).slice(0,4)].flatMap(c=>[c.charCodeAt(0)>>8,c.charCodeAt(0)&255]);
 const clima=(icone,num,lugar)=>manda(67,[0,icone,num&255,...quatro(''),...quatro(lugar)]).then(()=>manda(69,utf(lugar)));
-const PASSOS=[['→','Direita','Av. T-7',300],['←','Esquerda','Av. Anhanguera',300],['↻','Rotatória, 2ª saída','Av. Anápolis',300]];
+const PASSOS=[['>>','Direita','Av. T-7',300],['<<','Esquerda','Av. Anhanguera',300],['Saída 2','Rotatória','Av. Anápolis',300]];
 async function roda(n,passo){for(const i of['musica','clima','achar','todos'])$(i).disabled=true;let ok=0;
   try{await passo(()=>{ok++;diz(n,'Atualizações enviadas: '+ok)});diz(n,`Terminou: ${ok} atualizações enviadas. O número mudou no relógio?`,'bom')}
   catch(e){diz(n,'Parou: '+(e.message||e),'ruim')}
