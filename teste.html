@@ -54,7 +54,7 @@ async function procura(op){
     diz(1,'Conectado: '+(dev.name||'sem nome'),'bom');$('mandar').disabled=$('serie').disabled=false;
   }catch(e){diz(1,'Não conectou: '+(e.message||e),'ruim')}
 }
-$('achar').onclick=()=>procura({filters:[{namePrefix:'HAYLOU'},{namePrefix:'Haylou'}]});
+$('achar').onclick=()=>procura({filters:[{services:[SERV]},{namePrefix:'HAYLOU'},{namePrefix:'Haylou'}]});
 $('todos').onclick=()=>procura({acceptAllDevices:true});
 $('mandar').onclick=async()=>{try{await manda('Vire à direita em 200 m');diz(2,'Enviado. Olhe o relógio.','bom')}catch(e){diz(2,'Falhou: '+(e.message||e),'ruim')}};
 $('gps').onclick=()=>{if(!navigator.geolocation)return diz(3,'Sem GPS neste navegador.','ruim');diz(3,'Lendo...');

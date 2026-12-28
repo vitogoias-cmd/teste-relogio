@@ -53,7 +53,7 @@ function avisa(t) {
   enviando = true;
   fila = (async () => { while (pendente) { const x = pendente; pendente = null; await manda(x.t, x.q); } })().finally(() => { enviando = false; });
 }
-$('achar').onclick = () => procura({ filters: [{ namePrefix: 'HAYLOU' }, { namePrefix: 'Haylou' }] });
+$('achar').onclick = () => procura({ filters: [{ services: [SERV] }, { namePrefix: 'HAYLOU' }, { namePrefix: 'Haylou' }] });
 $('todos').onclick = () => procura({ acceptAllDevices: true });
 
 /* ---------- rede ---------- */
