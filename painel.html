@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Painel ao vivo</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#eef1ef;color:#17201c;font:17px/1.45 -apple-system,"Segoe UI",sans-serif;padding:max(20px,env(safe-area-inset-top)) 18px 40px}
+main{max-width:480px;margin:auto}h1{font-size:26px;line-height:1.2;margin:0 0 4px}h2{font-size:18px;margin:0 0 4px}
+p{margin:0 0 14px;color:#46524c}section{background:#fff;border-radius:12px;padding:16px;margin:14px 0}
+button{font:inherit;font-weight:600;width:100%;min-height:50px;border-radius:10px;border:1px solid #0b7a4b;background:#0b7a4b;color:#fff;margin-top:8px;padding:8px}
+button.s{background:none;color:#0b7a4b}button:disabled{opacity:.4}button:focus-visible{outline:3px solid #17201c;outline-offset:2px}
+.r{margin-top:12px;font-weight:600;overflow-wrap:anywhere}.r:empty{display:none}.r.ruim{color:#a3200d}.r.bom{color:#0b7a4b}
+</style>
+</head>
+<body><main>
+<h1>Painel ao vivo</h1>
+<p>Testa se o Haylou mostra a distância mudando sozinha, sem encher de avisos.</p>
+<section><h2>1. Conectar</h2><button id="achar">Conectar o Haylou</button><button id="todos" class="s">Não apareceu: mostrar todos</button><div class="r" id="r1" role="status"></div></section>
+<section><h2>2. Pela tela de música</h2><p>No relógio, abra a tela de Música. Depois toque aqui e olhe para ele por 40 segundos.</p>
+<button id="musica" disabled>Começar pela música</button><div class="r" id="r2" role="status"></div></section>
+<section><h2>3. Pela tela de clima</h2><p>No relógio, abra a tela de Clima. Depois toque aqui. O clima fica errado até o app da Haylou atualizar de novo.</p>
+<button id="clima" disabled>Começar pelo clima</button><div class="r" id="r3" role="status"></div></section>
+</main>
+<script>
+const $=i=>document.getElementById(i),SERV='0000feea-0000-1000-8000-00805f9b34fb',CANAL='0000fee2-0000-1000-8000-00805f9b34fb';
+let dev=null,canal=null;const diz=(n,t,c='')=>{$('r'+n).textContent=t;$('r'+n).className='r '+c},dorme=t=>new Promise(r=>setTimeout(r,t));
+const utf=t=>[...new TextEncoder().encode(t)];
+function pacote(cmd,dados){const n=dados.length+5,p=new Uint8Array(n);p.set([0xFE,0xEA,32+(n>>8),n&255,cmd]);p.set(dados,5);return p}
+async function conecta(){const g=await dev.gatt.connect(),s=await g.getPrimaryService(SERV);canal=await s.getCharacteristic(CANAL)}
+async function manda(cmd,dados){if(!canal||!dev.gatt.connected)await conecta();const p=pacote(cmd,dados);await(canal.writeValueWithoutResponse?canal.writeValueWithoutResponse(p):canal.writeValue(p))}
+// 68 = música (0 título, 1 artista), 123 = tocando
+const titulo=t=>manda(68,[0,...utf(t)]),artista=t=>manda(68,[1,...utf(t)]);
+// 67 = clima de hoje (ícone, temperatura e dois textos de 4 letras), 69 = nome do lugar
+const quatro=t=>[...t.padEnd(4).slice(0,4)].flatMap(c=>[c.charCodeAt(0)>>8,c.charCodeAt(0)&255]);
+const clima=(icone,num,lugar)=>manda(67,[0,icone,num&255,...quatro(''),...quatro(lugar)]).then(()=>manda(69,utf(lugar)));
+const PASSOS=[['→','Direita','Av. T-7',300],['←','Esquerda','Av. Anhanguera',300],['↻','Rotatória, 2ª saída','Av. Anápolis',300]];
+async function roda(n,passo){for(const i of['musica','clima','achar','todos'])$(i).disabled=true;let ok=0;
+  try{await passo(()=>{ok++;diz(n,'Atualizações enviadas: '+ok)});diz(n,`Terminou: ${ok} atualizações enviadas. O número mudou no relógio?`,'bom')}
+  catch(e){diz(n,'Parou: '+(e.message||e),'ruim')}
+  for(const i of['musica','clima','achar','todos'])$(i).disabled=false}
+$('musica').onclick=()=>roda(2,async conta=>{await manda(123,[1]);
+  for(const[s,a,rua,d0]of PASSOS){await artista(`${a}, ${rua}`);for(let d=d0;d>=0;d-=25){await titulo(d?`${s} ${d} m`:`${s} AGORA`);conta();await dorme(1000)}}
+  await titulo('Fim do teste')});
+$('clima').onclick=()=>roda(3,async conta=>{for(const[i,l]of[[5,'Dir.'],[3,'Esq.'],[4,'Reto']])for(let k=30;k>=5;k-=5){await clima(i,k,l);conta();await dorme(2000)}});
+async function procura(op){if(!navigator.bluetooth)return diz(1,'Abra esta página no app Bluefy.','ruim');
+  try{diz(1,'Procurando...');dev=await navigator.bluetooth.requestDevice({...op,optionalServices:[SERV]});canal=null;await conecta();
+    dev.addEventListener('gattserverdisconnected',()=>{canal=null;diz(1,'Desconectou. Reconecto no próximo envio.','ruim')});
+    diz(1,'Conectado: '+(dev.name||'sem nome'),'bom');$('musica').disabled=$('clima').disabled=false}
+  catch(e){diz(1,'Não conectou: '+(e.message||e),'ruim')}}
+$('achar').onclick=()=>procura({filters:[{services:[SERV]},{namePrefix:'HAYLOU'},{namePrefix:'Haylou'}]});
+$('todos').onclick=()=>procura({acceptAllDevices:true});
+</script>
+</body>
+</html>
