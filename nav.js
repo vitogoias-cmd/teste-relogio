@@ -101,12 +101,23 @@
   }
 
   // painel ao vivo na tela de música. Só sinais que a letra do relógio tem.
-  function painel(rota, m, chegou) {
+  // AGORA uns 6 s antes da curva (40 a 150 m). Depois que aparece, fica mesmo freando;
+  // só volta a mostrar a distância se o carro parar longe da curva (semáforo).
+  function ehAgora(rota, est, m, ms) {
+    const n = proxima(rota, m), k = rota.manobras.indexOf(n), d = n.m - m;
+    if (n.fim) return false;
+    if (d <= limita(ms * 6, 40, 150)) est.agora = k;
+    else if (est.agora === k && ms < 1.5) est.agora = null;
+    return est.agora === k;
+  }
+  // a chamada é renovada a cada 4 s, mas o que é urgente passa na frente
+  const podeEnviar = (passou, mudouCurva, mudouAgora) => passou >= (mudouAgora ? 900 : mudouCurva ? 1500 : 4000);
+  function painel(rota, m, chegou, agora) {
     if (chegou) return { titulo: 'CHEGOU', linha: rota.destino, chamada: 'CHEGOU' };
     const n = proxima(rota, m), d = texto(n.m - m), a = n.ang;
     const sinal = n.fim ? 'Fim' : n.saida ? 'Saída ' + n.saida : Math.abs(a) >= 180 ? 'Retorno' : a >= 90 ? '>>' : a > 0 ? '>' : a <= -90 ? '<<' : a < 0 ? '<' : '^';
     const f = n.fim ? 'Destino' : n.saida ? 'Rotatória' : n.frase[0].toUpperCase() + n.frase.slice(1);
-    return { titulo: sinal + ' ' + d, linha: f + (n.rua ? ', ' + n.rua : ''), chamada: sinal + ' ' + (!n.fim && n.m - m <= 40 ? 'AGORA' : d) };
+    return { titulo: sinal + ' ' + d, linha: f + (n.rua ? ', ' + n.rua : ''), chamada: sinal + ' ' + (agora ? 'AGORA' : d), agora: !!agora };
   }
   function comando(cmd, dados) {
     const n = dados.length + 5, p = new Uint8Array(n);
@@ -122,6 +133,6 @@
     p.set([0xFE, 0xEA, 32 + (n >> 8), n & 255, 65, 11]); p.set(b, 6);
     return p;
   }
-  const api = { metros, rumo, texto, monta, encaixa, ponto, proxima, novoEstado, aviso, pacote, limita, painel, comando, musica };
+  const api = { metros, rumo, texto, monta, encaixa, ponto, proxima, novoEstado, aviso, pacote, limita, painel, ehAgora, podeEnviar, comando, musica };
   if (typeof module !== 'undefined') module.exports = api; else raiz.Nav = api;
 })(this);

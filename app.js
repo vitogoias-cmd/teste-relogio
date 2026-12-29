@@ -44,15 +44,15 @@ function escreve(p) {
 }
 let pTitulo = '', pLinha = '', pOcupado = false, pCanal = null;
 /* Tela de chamada: o relógio fica aceso enquanto 'toca'. Tipo 0 = chamada, 255 = encerra. */
-let ultP = null, cEm = 0, cLinha = '', cAberta = false;
+let ultP = null, cEm = 0, cLinha = '', cAgora = false, cAberta = false;
 const porChamada = () => $('modoChamada').checked;
 async function painelChamada(x) {
-  if (Date.now() - cEm < (x.linha !== cLinha ? 1500 : 4000)) return;
-  pOcupado = true; cEm = Date.now(); cAberta = true; cLinha = x.linha;
+  if (!Nav.podeEnviar(Date.now() - cEm, x.linha !== cLinha, !!x.agora !== cAgora)) return;
+  pOcupado = true; cEm = Date.now(); cAberta = true; cLinha = x.linha; cAgora = !!x.agora;
   try { await escreve(Nav.comando(65, [0, ...new TextEncoder().encode(x.chamada || x.titulo)])); } catch { cEm = 0; } finally { pOcupado = false; }
 }
 function encerraChamada() {
-  if (!cAberta) return; cAberta = false; cEm = 0; cLinha = '';
+  if (!cAberta) return; cAberta = false; cEm = 0; cLinha = ''; cAgora = false;
   escreve(Nav.comando(65, [255])).catch(() => {});
 }
 async function painel(x) {
@@ -205,7 +205,7 @@ function posicao(p, vel, prec, head) {
   if (naRota) {
     fora = 0; prog = e.m; const q = Nav.ponto(rota, prog); onde = q.p;
     const a = Nav.aviso(rota, est, prog, vel, t); if (est.chegou) encerraChamada(); if (a) avisa(a);
-    painel(Nav.painel(rota, prog, est.chegou));
+    painel(Nav.painel(rota, prog, est.chegou, Nav.ehAgora(rota, est, prog, vel)));
   } else if (!est.chegou && ++fora >= 3) recalcula(p, vel > 2 ? r : null);
   desenha(onde, naRota ? Nav.ponto(rota, prog).rumo : r, vel);
 }
