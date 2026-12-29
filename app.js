@@ -144,6 +144,17 @@ async function lugares(q, perto) {
     const lista = ordem(); if (!lista.length && falhou) throw falhou;
     return { lista, nota };
   };
+  const plus = Nav.achaPlus(q);
+  if (plus) {
+    let ref = perto, nota = 'Confira a distância e toque no destino.';
+    if (plus.curto && plus.cidade) {
+      const c = Nav.ordena(plus.cidade, await nomi('q=' + encodeURIComponent(plus.cidade) + '&featureType=settlement', false), perto).find(x => x.nota < .7);
+      if (c) ref = c.p; else nota = 'Não achei a cidade do código. Usei a região onde você está: confira a distância.';
+    }
+    const p = Nav.plusCode(plus, ref);
+    if (p[1] < CAIXA[0] || p[1] > CAIXA[2] || p[0] > CAIXA[1] || p[0] < CAIXA[3]) return { lista: [], nota: 'Esse código fica fora de Goiás.' };
+    return { lista: [{ nome: `Plus Code ${plus.antes}+${plus.depois}`, desc: plus.cidade, p }], nota };
+  }
   const cep = q.match(/^\D*(\d{5})-?(\d{3})(?!\d)(.*)$/);
   if (!cep) return porNome();
   const v = await json(`https://viacep.com.br/ws/${cep[1]}${cep[2]}/json/`);

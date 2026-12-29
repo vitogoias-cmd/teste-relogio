@@ -167,6 +167,28 @@
     const m = q.match(/(-?\d{1,2}\.\d{3,})\s*,\s*(-?\d{1,3}\.\d{3,})/);
     return m && Math.abs(m[1]) <= 90 && Math.abs(m[2]) <= 180 ? [+m[1], +m[2]] : null;
   }
-  const api = { limpa, arruma, ordena, coordenadas, metros, rumo, texto, monta, encaixa, ponto, proxima, novoEstado, aviso, pacote, limita, painel, ehAgora, podeEnviar, comando, musica };
+  /* Plus Code do Google Maps, inteiro (588M8PXX+XX) ou curto com a cidade (8PXX+XX Goiânia) */
+  const LET = '23456789CFGHJMPQRVWX', PASSO = [20, 1, .05, .0025, .000125];
+  function achaPlus(q) {
+    const m = q.toUpperCase().match(/(?:^|[^A-Z0-9])((?:[23456789CFGHJMPQRVWX]{2}){2,4})\s?\+\s?([23456789CFGHJMPQRVWX]{2,5})(?![A-Z0-9])/);
+    if (!m) return null;
+    const resto = q.slice(m.index + m[0].length).replace(/\s-\s*GO\b/i, '').split(',').map(x => x.trim()).filter(x => x && !/^(brasil|brazil|goiás|goias|state of goiás|go|\d{5}-?\d{3})$/i.test(x));
+    return { antes: m[1], depois: m[2], curto: m[1].length < 8, cidade: resto[resto.length - 1] || '' };
+  }
+  function lePlus(antes, depois) {
+    const c = antes + depois; let la = -90, lo = -180, a = 0, b = 0;
+    for (let i = 0; i < 5; i++) { la += LET.indexOf(c[2 * i]) * PASSO[i]; lo += LET.indexOf(c[2 * i + 1]) * PASSO[i]; }
+    a = b = PASSO[4];
+    for (const x of c.slice(10)) { a /= 5; b /= 4; const n = LET.indexOf(x); la += Math.floor(n / 4) * a; lo += (n % 4) * b; }
+    return [la + a / 2, lo + b / 2];
+  }
+  // completa o código curto com a região de ref e escolhe o quadrado mais perto dela
+  function plusCode(x, ref) {
+    if (!x.curto) return lePlus(x.antes, x.depois);
+    const falta = (8 - x.antes.length) / 2, passo = PASSO[falta - 1]; let pre = '', la = ref[0] + 90, lo = ref[1] + 180;
+    for (let i = 0; i < falta; i++) { const a = Math.floor(la / PASSO[i] + 1e-9), b = Math.floor(lo / PASSO[i] + 1e-9); pre += LET[a] + LET[b]; la -= a * PASSO[i]; lo -= b * PASSO[i]; }
+    return lePlus(pre + x.antes, x.depois).map((v, i) => v - ref[i] > passo / 2 ? v - passo : ref[i] - v > passo / 2 ? v + passo : v);
+  }
+  const api = { achaPlus, plusCode, limpa, arruma, ordena, coordenadas, metros, rumo, texto, monta, encaixa, ponto, proxima, novoEstado, aviso, pacote, limita, painel, ehAgora, podeEnviar, comando, musica };
   if (typeof module !== 'undefined') module.exports = api; else raiz.Nav = api;
 })(this);
