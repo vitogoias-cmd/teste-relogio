@@ -97,14 +97,48 @@ async function json(u, ms = 15000) {
   try { const r = await fetch(u, { signal: c.signal }); if (!r.ok) throw new Error('erro ' + r.status); return await r.json(); }
   finally { clearTimeout(k); }
 }
+const TIPO = { mall: 'Shopping', supermarket: 'Supermercado', department_store: 'Loja', pharmacy: 'Farmácia', fuel: 'Posto', hospital: 'Hospital', clinic: 'Clínica', restaurant: 'Restaurante', fast_food: 'Lanchonete', cafe: 'Café', bar: 'Bar', bakery: 'Padaria', bank: 'Banco', school: 'Escola', university: 'Universidade', hotel: 'Hotel', bus_station: 'Terminal', stadium: 'Estádio', park: 'Parque', place_of_worship: 'Igreja', doityourself: 'Material de construção', suburb: 'Bairro', neighbourhood: 'Bairro', city: 'Cidade', town: 'Cidade', police: 'Polícia', cinema: 'Cinema' };
+const tipo = (k, v) => TIPO[v] || (k === 'shop' ? 'Loja' : '');
 async function lugares(q, perto) {
-  const nomi = async p => {
-    let u = 'https://nominatim.openstreetmap.org/search?format=json&limit=5&countrycodes=br&accept-language=pt-BR&' + p;
-    if (perto) u += `&viewbox=${perto[1] - .4},${perto[0] + .4},${perto[1] + .4},${perto[0] - .4}`;
-    return (await json(u)).map(x => ({ nome: x.display_name.replace(/, Região [^,]+/, '').replace(/, Brasil$/, ''), p: [+x.lat, +x.lon] }));
+  const junta = a => a.filter(Boolean).filter((x, i, l) => l.indexOf(x) === i).join(', ');
+  const co = Nav.coordenadas(q);
+  if (co) return { lista: [{ nome: 'Local marcado no mapa', desc: co.join(', '), p: co, km: perto ? Nav.metros(perto, co) / 1000 : 0 }] };
+  const nomi = async (p, soPerto) => {
+    let u = 'https://nominatim.openstreetmap.org/search?format=json&limit=8&countrycodes=br&accept-language=pt-BR&' + p;
+    if (perto) u += `&viewbox=${(perto[1] - .4).toFixed(2)},${(perto[0] + .4).toFixed(2)},${(perto[1] + .4).toFixed(2)},${(perto[0] - .4).toFixed(2)}` + (soPerto ? '&bounded=1' : '');
+    return (await json(u, 10000)).map(x => {
+      const s = x.display_name.split(', ').filter(y => !/^(Região |Brasil$|\d{5}-?\d{3}$)/.test(y)), k = /^\d+\w?$/.test(s[0]) ? 2 : 1;
+      return { nome: k === 2 ? `${s[1]}, ${s[0]}` : s[0], desc: junta([tipo(x.class, x.type), ...s.slice(k, k + 3), x.display_name.includes('Goiânia') ? 'Goiânia' : '']), p: [+x.lat, +x.lon], rua: x.class === 'highway' };
+    });
+  };
+  // Photon: acha melhor por nome. Recebe só a região aproximada (cerca de 1 km).
+  const photon = async () => {
+    let u = 'https://photon.komoot.io/api/?limit=10&q=' + encodeURIComponent(q);
+    if (perto) u += `&lat=${perto[0].toFixed(2)}&lon=${perto[1].toFixed(2)}&zoom=12&location_bias_scale=0.2`;
+    return (await json(u, 7000)).features.filter(f => f.properties.countrycode === 'BR').map(f => {
+      const x = f.properties, c = f.geometry.coordinates, end = x.street ? x.street + (x.housenumber ? ', ' + x.housenumber : '') : '';
+      return { nome: x.name || end, desc: junta([tipo(x.osm_key, x.osm_value), x.name ? end : '', x.district, x.city]), p: [c[1], c[0]], rua: x.osm_key === 'highway' };
+    }).filter(x => x.nome);
+  };
+  const porNome = async () => {
+    const certo = Nav.arruma(q), espera = ms => new Promise(z => setTimeout(z, ms));
+    let extra = [], nota = '', falhou = null; const bonus = photon().then(x => { extra = x; }, () => {});
+    let l = []; const soma = async (t, soPerto) => {
+      try { l.push(...await nomi('q=' + encodeURIComponent(t), soPerto)); falhou = null; } catch (e) { falhou = e; }
+    };
+    const ordem = () => Nav.ordena(q, [...l, ...extra], perto), bom = () => { const o = ordem(); return o.length > 0 && o[0].nota < .7; };
+    await soma(certo, !!perto);
+    await Promise.race([bonus, espera(bom() ? 700 : 2500)]); // o segundo serviço ajuda, mas não segura a busca
+    const semNum = certo.replace(/(,\s*|\s+n?º?\s*)\d+\w?(?=\s*(,|$))/, '');
+    if (!bom() && semNum !== certo && /^(rua|avenida|rodovia|alameda|travessa)\b/i.test(certo)) {
+      await espera(1000); const n = l.length; await soma(semNum, !!perto);
+      if (l.length > n) nota = 'Não achei o número. A rota vai até a rua.';
+    } else if (!bom() && perto) { await espera(1000); await soma(certo, false); }
+    const lista = ordem(); if (!lista.length && falhou) throw falhou;
+    return { lista, nota };
   };
   const cep = q.match(/^\D*(\d{5})-?(\d{3})(?!\d)(.*)$/);
-  if (!cep) return { lista: await nomi('q=' + encodeURIComponent(q)) };
+  if (!cep) return porNome();
   const v = await json(`https://viacep.com.br/ws/${cep[1]}${cep[2]}/json/`);
   if (v.erro) return { lista: [], nota: 'Esse CEP não existe.' };
   const num = (cep[3].match(/\d+/) || [''])[0], cid = encodeURIComponent(v.localidade);
@@ -142,15 +176,16 @@ $('busca').onsubmit = async ev => {
   try {
     msg('Lendo o GPS...'); aqui = await lePosicao();
     msg('Procurando...'); const r = await lugares(q, aqui);
-    msg(r.lista.length ? (r.nota || 'Toque no destino certo.') : (r.nota || 'Não achei. Tente com o bairro e a cidade.'), r.lista.length ? '' : 'ruim');
-    for (const x of r.lista) { const b = document.createElement('button'); b.type = 'button'; b.className = 's lugar'; b.textContent = x.nome; b.onclick = () => escolhe(x); $('lista').append(b); }
+    msg(r.lista.length ? (r.nota || 'Toque no destino certo.') : (r.nota || 'Não achei esse lugar no mapa gratuito. Tente o nome da rua, ou copie as coordenadas no Google Maps e cole aqui.'), r.lista.length ? '' : 'ruim');
+    for (const x of r.lista) { const b = document.createElement('button'); b.type = 'button'; b.className = 's lugar'; b.textContent = x.nome;
+      const d = document.createElement('span'), km = aqui ? Nav.metros(aqui, x.p) : null; d.className = 'onde'; d.textContent = [km == null ? '' : 'a ' + Nav.texto(km), x.desc].filter(Boolean).join(' · '); b.append(d); b.onclick = () => escolhe(x); $('lista').append(b); }
   } catch (e) { msg('Não deu certo: ' + (e.name === 'AbortError' ? 'a internet demorou demais' : e.message), 'ruim'); }
   finally { $('buscar').disabled = false; }
 };
 async function escolhe(x) {
   msg('Calculando a rota...'); $('resumo').hidden = true;
   try {
-    alvo = { p: x.p, nome: x.nome.split(',').slice(0, 2).join(',') };
+    alvo = { p: x.p, nome: x.nome };
     rota = await calcula(aqui, alvo.p, alvo.nome);
     $('lista').replaceChildren(); msg('');
     $('rnome').textContent = alvo.nome;

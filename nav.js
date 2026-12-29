@@ -135,6 +135,37 @@
     p.set([0xFE, 0xEA, 32 + (n >> 8), n & 255, 65, 11]); p.set(b, 6);
     return p;
   }
-  const api = { metros, rumo, texto, monta, encaixa, ponto, proxima, novoEstado, aviso, pacote, limita, painel, ehAgora, podeEnviar, comando, musica };
+  /* ---- busca de lugares ---- */
+  const limpa = t => (t || '').normalize('NFD').replace(/[\u0300-\u036f'\u2019`]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+  const ABREV = { av: 'avenida', r: 'rua', rod: 'rodovia', st: 'setor', jd: 'jardim', pq: 'parque', hosp: 'hospital' };
+  const palavras = t => limpa(t).split(' ').filter(x => x && !/^(de|da|do|das|dos|e|o|a|no|na|em)$/.test(x)).map(x => ABREV[x] || x);
+  // mais parecido primeiro, depois mais perto; tira repetidos
+  function ordena(q, lista, perto) {
+    const pq = palavras(q), querRua = /^(rua|avenida|rodovia|alameda|travessa)$/.test(pq[0]);
+    const nota = x => {
+      const n = palavras(x.nome), r = palavras(x.desc); let c = 0;
+      for (const w of pq) c += n.includes(w) ? 0 : r.includes(w) ? .2 : w.length > 3 && n.some(y => y.startsWith(w) || (y.length > 3 && w.startsWith(y))) ? .5 : 1;
+      if (x.rua && !querRua) c += .4;
+      if (n.join(' ') === pq.join(' ')) c -= .5;
+      return c;
+    };
+    const l = lista.map(x => ({ ...x, km: perto ? metros(perto, x.p) / 1000 : 0, nota: nota(x) })).sort((a, b) => (a.nota + a.km / 60) - (b.nota + b.km / 60));
+    const melhor = Math.min(...l.map(x => x.nota)), sai = [];
+    for (const x of l) {
+      if (melhor < .7 && x.nota >= 1) continue;
+      if (sai.some(y => limpa(y.nome) === limpa(x.nome) && (metros(x.p, y.p) < 200 || (x.rua && x.desc === y.desc)))) continue;
+      sai.push(x);
+    }
+    return sai.slice(0, 8);
+  }
+  // escreve do jeito que o mapa conhece: Av. -> Avenida, mcdonalds -> McDonald's
+  const arruma = q => q.trim().replace(/^av\.?\s+/i, 'Avenida ').replace(/^r\.?\s+/i, 'Rua ').replace(/^rod\.?\s+/i, 'Rodovia ')
+    .replace(/\b(mc ?donald|bob|habib|sam|wendy|domino)s\b/gi, (_, a) => a.replace(/ /g, '') + "'s");
+  // 'lat, lon' colado do Google Maps, ou link completo com as coordenadas
+  function coordenadas(q) {
+    const m = q.match(/(-?\d{1,2}\.\d{3,})\s*,\s*(-?\d{1,3}\.\d{3,})/);
+    return m && Math.abs(m[1]) <= 90 && Math.abs(m[2]) <= 180 ? [+m[1], +m[2]] : null;
+  }
+  const api = { limpa, arruma, ordena, coordenadas, metros, rumo, texto, monta, encaixa, ponto, proxima, novoEstado, aviso, pacote, limita, painel, ehAgora, podeEnviar, comando, musica };
   if (typeof module !== 'undefined') module.exports = api; else raiz.Nav = api;
 })(this);
