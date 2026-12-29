@@ -141,19 +141,20 @@
   const palavras = t => limpa(t).split(' ').filter(x => x && !/^(de|da|do|das|dos|e|o|a|no|na|em)$/.test(x)).map(x => ABREV[x] || x);
   // mais parecido primeiro, depois mais perto; tira repetidos
   function ordena(q, lista, perto) {
-    const pq = palavras(q), querRua = /^(rua|avenida|rodovia|alameda|travessa)$/.test(pq[0]);
+    const todas = palavras(q), querRua = /^(rua|avenida|rodovia|alameda|travessa)$/.test(todas[0]);
     const nota = x => {
-      const n = palavras(x.nome), r = palavras(x.desc); let c = 0;
+      const n = palavras(x.nome), r = palavras(x.desc), pq = x.cidade ? todas.filter(w => w !== 'cidade') : todas; let c = 0;
       for (const w of pq) c += n.includes(w) ? 0 : r.includes(w) ? .2 : w.length > 3 && n.some(y => y.startsWith(w) || (y.length > 3 && w.startsWith(y))) ? .5 : 1;
       if (x.rua && !querRua) c += .4;
       if (n.join(' ') === pq.join(' ')) c -= .5;
       return c;
     };
-    const l = lista.map(x => ({ ...x, km: perto ? metros(perto, x.p) / 1000 : 0, nota: nota(x) })).sort((a, b) => (a.nota + a.km / 60) - (b.nota + b.km / 60));
+    const peso = x => x.nota + (x.cidade ? 0 : x.km / 60); // cidade pode estar longe
+    const l = lista.map(x => ({ ...x, km: perto ? metros(perto, x.p) / 1000 : 0, nota: nota(x) })).sort((a, b) => peso(a) - peso(b));
     const melhor = Math.min(...l.map(x => x.nota)), sai = [];
     for (const x of l) {
       if (melhor < .7 && x.nota >= 1) continue;
-      if (sai.some(y => limpa(y.nome) === limpa(x.nome) && (metros(x.p, y.p) < 200 || (x.rua && x.desc === y.desc)))) continue;
+      if (sai.some(y => limpa(y.nome) === limpa(x.nome) && (metros(x.p, y.p) < 200 || (x.rua && x.desc === y.desc) || (x.cidade && y.cidade)))) continue;
       sai.push(x);
     }
     return sai.slice(0, 8);

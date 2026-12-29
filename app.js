@@ -98,24 +98,27 @@ async function json(u, ms = 15000) {
   finally { clearTimeout(k); }
 }
 const TIPO = { mall: 'Shopping', supermarket: 'Supermercado', department_store: 'Loja', pharmacy: 'Farmácia', fuel: 'Posto', hospital: 'Hospital', clinic: 'Clínica', restaurant: 'Restaurante', fast_food: 'Lanchonete', cafe: 'Café', bar: 'Bar', bakery: 'Padaria', bank: 'Banco', school: 'Escola', university: 'Universidade', hotel: 'Hotel', bus_station: 'Terminal', stadium: 'Estádio', park: 'Parque', place_of_worship: 'Igreja', doityourself: 'Material de construção', suburb: 'Bairro', neighbourhood: 'Bairro', city: 'Cidade', town: 'Cidade', police: 'Polícia', cinema: 'Cinema' };
+// só Goiás: [oeste, norte, leste, sul]. A caixa pega um pouco dos vizinhos, por isso também confere o nome do estado.
+const CAIXA = [-53.3, -12.3, -45.9, -19.5], emGoias = t => /, Goiás(, Região|, Brasil|, \d{5}|$)/.test(t);
 const tipo = (k, v) => TIPO[v] || (k === 'shop' ? 'Loja' : '');
 async function lugares(q, perto) {
   const junta = a => a.filter(Boolean).filter((x, i, l) => l.indexOf(x) === i).join(', ');
   const co = Nav.coordenadas(q);
   if (co) return { lista: [{ nome: 'Local marcado no mapa', desc: co.join(', '), p: co, km: perto ? Nav.metros(perto, co) / 1000 : 0 }] };
   const nomi = async (p, soPerto) => {
-    let u = 'https://nominatim.openstreetmap.org/search?format=json&limit=8&countrycodes=br&accept-language=pt-BR&' + p;
-    if (perto) u += `&viewbox=${(perto[1] - .4).toFixed(2)},${(perto[0] + .4).toFixed(2)},${(perto[1] + .4).toFixed(2)},${(perto[0] - .4).toFixed(2)}` + (soPerto ? '&bounded=1' : '');
-    return (await json(u, 10000)).map(x => {
+    let u = 'https://nominatim.openstreetmap.org/search?format=json&limit=20&countrycodes=br&accept-language=pt-BR&' + p;
+    const c = perto && soPerto ? [perto[1] - .4, perto[0] + .4, perto[1] + .4, perto[0] - .4].map(n => n.toFixed(2)) : CAIXA;
+    u += `&bounded=1&viewbox=${c}`;
+    return (await json(u, 10000)).filter(x => emGoias(x.display_name)).map(x => {
       const s = x.display_name.split(', ').filter(y => !/^(Região |Brasil$|\d{5}-?\d{3}$)/.test(y)), k = /^\d+\w?$/.test(s[0]) ? 2 : 1;
-      return { nome: k === 2 ? `${s[1]}, ${s[0]}` : s[0], desc: junta([tipo(x.class, x.type), ...s.slice(k, k + 3), x.display_name.includes('Goiânia') ? 'Goiânia' : '']), p: [+x.lat, +x.lon], rua: x.class === 'highway' };
+      return { nome: k === 2 ? `${s[1]}, ${s[0]}` : s[0], desc: junta([tipo(x.class, x.type), ...s.slice(k, k + 3), x.display_name.includes('Goiânia') ? 'Goiânia' : '']), p: [+x.lat, +x.lon], rua: x.class === 'highway', cidade: /^(city|town|village|municipality)$/.test(x.addresstype) };
     });
   };
   // Photon: acha melhor por nome. Recebe só a região aproximada (cerca de 1 km).
   const photon = async () => {
-    let u = 'https://photon.komoot.io/api/?limit=10&q=' + encodeURIComponent(q);
+    let u = `https://photon.komoot.io/api/?limit=15&bbox=${[CAIXA[0], CAIXA[3], CAIXA[2], CAIXA[1]]}&q=${encodeURIComponent(q)}`;
     if (perto) u += `&lat=${perto[0].toFixed(2)}&lon=${perto[1].toFixed(2)}&zoom=12&location_bias_scale=0.2`;
-    return (await json(u, 7000)).features.filter(f => f.properties.countrycode === 'BR').map(f => {
+    return (await json(u, 7000)).features.filter(f => f.properties.state === 'Goiás').map(f => {
       const x = f.properties, c = f.geometry.coordinates, end = x.street ? x.street + (x.housenumber ? ', ' + x.housenumber : '') : '';
       return { nome: x.name || end, desc: junta([tipo(x.osm_key, x.osm_value), x.name ? end : '', x.district, x.city]), p: [c[1], c[0]], rua: x.osm_key === 'highway' };
     }).filter(x => x.nome);
@@ -124,11 +127,15 @@ async function lugares(q, perto) {
     const certo = Nav.arruma(q), espera = ms => new Promise(z => setTimeout(z, ms));
     let extra = [], nota = '', falhou = null; const bonus = photon().then(x => { extra = x; }, () => {});
     let l = []; const soma = async (t, soPerto) => {
-      try { l.push(...await nomi('q=' + encodeURIComponent(t), soPerto)); falhou = null; } catch (e) { falhou = e; }
+      try { l.push(...await nomi('q=' + encodeURIComponent(t).replace('%26featureType%3D', '&featureType='), soPerto)); falhou = null; } catch (e) { falhou = e; }
     };
     const ordem = () => Nav.ordena(q, [...l, ...extra], perto), bom = () => { const o = ordem(); return o.length > 0 && o[0].nota < .7; };
     await soma(certo, !!perto);
     await Promise.race([bonus, espera(bom() ? 700 : 2500)]); // o segundo serviço ajuda, mas não segura a busca
+    const o1 = ordem()[0];
+    if (!/\d/.test(certo) && !(o1 && o1.nota <= -.5)) { // sem nome igual por perto: pode ser uma cidade
+      await espera(1000); await soma(certo.replace(/^cidade d[eo] /i, '') + '&featureType=settlement', false);
+    }
     const semNum = certo.replace(/(,\s*|\s+n?º?\s*)\d+\w?(?=\s*(,|$))/, '');
     if (!bom() && semNum !== certo && /^(rua|avenida|rodovia|alameda|travessa)\b/i.test(certo)) {
       await espera(1000); const n = l.length; await soma(semNum, !!perto);
@@ -141,6 +148,7 @@ async function lugares(q, perto) {
   if (!cep) return porNome();
   const v = await json(`https://viacep.com.br/ws/${cep[1]}${cep[2]}/json/`);
   if (v.erro) return { lista: [], nota: 'Esse CEP não existe.' };
+  if (v.uf !== 'GO') return { lista: [], nota: `Esse CEP é de ${v.localidade}, ${v.uf}. A busca é só em Goiás.` };
   const num = (cep[3].match(/\d+/) || [''])[0], cid = encodeURIComponent(v.localidade);
   if (v.logradouro) {
     if (num) { const a = await nomi(`street=${encodeURIComponent(num + ' ' + v.logradouro)}&city=${cid}`); if (a.length) return { lista: a }; }
@@ -176,7 +184,7 @@ $('busca').onsubmit = async ev => {
   try {
     msg('Lendo o GPS...'); aqui = await lePosicao();
     msg('Procurando...'); const r = await lugares(q, aqui);
-    msg(r.lista.length ? (r.nota || 'Toque no destino certo.') : (r.nota || 'Não achei esse lugar no mapa gratuito. Tente o nome da rua, ou copie as coordenadas no Google Maps e cole aqui.'), r.lista.length ? '' : 'ruim');
+    msg(r.lista.length ? (r.nota || 'Toque no destino certo.') : (r.nota || 'Não achei esse lugar em Goiás. Tente o nome da rua, ou copie as coordenadas no Google Maps e cole aqui.'), r.lista.length ? '' : 'ruim');
     for (const x of r.lista) { const b = document.createElement('button'); b.type = 'button'; b.className = 's lugar'; b.textContent = x.nome;
       const d = document.createElement('span'), km = aqui ? Nav.metros(aqui, x.p) : null; d.className = 'onde'; d.textContent = [km == null ? '' : 'a ' + Nav.texto(km), x.desc].filter(Boolean).join(' · '); b.append(d); b.onclick = () => escolhe(x); $('lista').append(b); }
   } catch (e) { msg('Não deu certo: ' + (e.name === 'AbortError' ? 'a internet demorou demais' : e.message), 'ruim'); }
