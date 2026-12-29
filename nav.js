@@ -12,6 +12,8 @@
     const p = m >= 100 ? 50 : 10;
     return Math.max(10, Math.round(m / p) * p) + ' m';
   }
+  // de 10 em 10 metros, para o painel ao vivo
+  const fino = m => m >= 950 ? texto(m) : Math.max(10, Math.round(m / 10) * 10) + ' m';
   const ANG = { left: -90, right: 90, 'slight left': -45, 'slight right': 45, 'sharp left': -135, 'sharp right': 135, straight: 0, uturn: 180 };
   const ACAO = { left: 'vire à esquerda', right: 'vire à direita', 'slight left': 'mantenha à esquerda', 'slight right': 'mantenha à direita', 'sharp left': 'vire forte à esquerda', 'sharp right': 'vire forte à direita', straight: 'siga em frente', uturn: 'faça o retorno' };
   const curto = r => r.replace(/^Avenida /, 'Av. ').replace(/^Rua /, 'R. ').replace(/^Rodovia /, 'Rod. ');
@@ -111,13 +113,13 @@
     return est.agora === k;
   }
   // a chamada é renovada a cada 4 s, mas o que é urgente passa na frente
-  const podeEnviar = (passou, mudouCurva, mudouAgora) => passou >= (mudouAgora ? 900 : mudouCurva ? 1500 : 4000);
+  const podeEnviar = (passou, mudouCurva, mudouAgora, mudouTexto) => passou >= (mudouAgora || mudouTexto ? 900 : mudouCurva ? 1500 : 4000);
   function painel(rota, m, chegou, agora) {
     if (chegou) return { titulo: 'CHEGOU', linha: rota.destino, chamada: 'CHEGOU' };
     const n = proxima(rota, m), d = texto(n.m - m), a = n.ang;
     const sinal = n.fim ? 'Fim' : n.saida ? 'Saída ' + n.saida : Math.abs(a) >= 180 ? 'Retorno' : a >= 90 ? '>>' : a > 0 ? '>' : a <= -90 ? '<<' : a < 0 ? '<' : '^';
     const f = n.fim ? 'Destino' : n.saida ? 'Rotatória' : n.frase[0].toUpperCase() + n.frase.slice(1);
-    return { titulo: sinal + ' ' + d, linha: f + (n.rua ? ', ' + n.rua : ''), chamada: sinal + ' ' + (agora ? 'AGORA' : d), agora: !!agora };
+    return { titulo: sinal + ' ' + d, linha: f + (n.rua ? ', ' + n.rua : ''), chamada: sinal + ' ' + (agora ? 'AGORA' : fino(n.m - m)), agora: !!agora };
   }
   function comando(cmd, dados) {
     const n = dados.length + 5, p = new Uint8Array(n);

@@ -55,6 +55,7 @@ small{display:block;color:#46524c;font-size:14px}
 <p>No relógio, &gt;&gt; é direita e &lt;&lt; é esquerda, com a distância ao lado.</p>
 <label class="op"><input type="radio" name="modo" id="modoChamada" checked> Tela sempre acesa (parece uma chamada)</label>
 <label class="op"><input type="radio" name="modo" id="modoMusica"> Tela de Música (com o nome da rua)</label>
+<div id="soChamada"><label class="op"><input type="checkbox" id="rapido" checked> Atualizar a cada 1 segundo</label><p>Se o relógio piscar ou vibrar demais, desmarque: passa a ser a cada 4 segundos.</p></div>
 <div id="soMusica" hidden><p>Deixe aberta a tela de Música no relógio.</p><label class="op"><input type="checkbox" id="todosAvisos"> Avisar também antes da curva</label></div>
 <button id="ir">Iniciar com GPS</button>
 <div class="par"><div><label for="kmh">km/h</label><input id="kmh" type="number" inputmode="numeric" value="60" min="10" max="200"></div><button id="simular" class="s">Simular sem sair</button></div></div></section>
@@ -69,6 +70,6 @@ small{display:block;color:#46524c;font-size:14px}
 </div>
 <div id="bolso" hidden><div id="dica" role="status"></div></div>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
-<script src="nav.js?v=7"></script><script src="app.js?v=7"></script>
+<script src="nav.js?v=8"></script><script src="app.js?v=8"></script>
 </body>
 </html>

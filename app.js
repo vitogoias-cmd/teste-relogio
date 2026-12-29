@@ -44,15 +44,16 @@ function escreve(p) {
 }
 let pTitulo = '', pLinha = '', pOcupado = false, pCanal = null;
 /* Tela de chamada: o relógio fica aceso enquanto 'toca'. Tipo 0 = chamada, 255 = encerra. */
-let ultP = null, cEm = 0, cLinha = '', cAgora = false, cAberta = false;
+let ultP = null, cEm = 0, cLinha = '', cAgora = false, cTexto = '', cAberta = false;
 const porChamada = () => $('modoChamada').checked;
 async function painelChamada(x) {
-  if (!Nav.podeEnviar(Date.now() - cEm, x.linha !== cLinha, !!x.agora !== cAgora)) return;
-  pOcupado = true; cEm = Date.now(); cAberta = true; cLinha = x.linha; cAgora = !!x.agora;
-  try { await escreve(Nav.comando(65, [0, ...new TextEncoder().encode(x.chamada || x.titulo)])); } catch { cEm = 0; } finally { pOcupado = false; }
+  const tx = x.chamada || x.titulo;
+  if (!Nav.podeEnviar(Date.now() - cEm, x.linha !== cLinha, !!x.agora !== cAgora, $('rapido').checked && tx !== cTexto)) return;
+  pOcupado = true; cEm = Date.now(); cAberta = true; cLinha = x.linha; cAgora = !!x.agora; cTexto = tx;
+  try { await escreve(Nav.comando(65, [0, ...new TextEncoder().encode(tx)])); } catch { cEm = 0; } finally { pOcupado = false; }
 }
 function encerraChamada() {
-  if (!cAberta) return; cAberta = false; cEm = 0; cLinha = ''; cAgora = false;
+  if (!cAberta) return; cAberta = false; cEm = 0; cLinha = ''; cAgora = false; cTexto = '';
   escreve(Nav.comando(65, [255])).catch(() => {});
 }
 async function painel(x) {
@@ -239,7 +240,7 @@ setInterval(() => {
   painel(!sim && Date.now() - ultGps > 20000 ? { titulo: 'Sem GPS', linha: 'Sem GPS' } : ultP);
 }, 1000);
 addEventListener('pagehide', encerraChamada);
-for (const i of ['modoChamada', 'modoMusica']) $(i).onchange = () => { $('soMusica').hidden = porChamada(); };
+for (const i of ['modoChamada', 'modoMusica']) $(i).onchange = () => { $('soMusica').hidden = porChamada(); $('soChamada').hidden = !porChamada(); };
 setInterval(() => { if (ativo && !sim && Date.now() - ultGps > 10000) $('gpsNav').textContent = 'Sem sinal de GPS'; }, 3000);
 $('ir').onclick = () => comeca(false);
 $('simular').onclick = () => comeca(true);
